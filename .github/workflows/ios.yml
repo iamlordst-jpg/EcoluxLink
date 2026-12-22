@@ -20,12 +20,23 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Select Xcode
-        run: xcode-select -p
-      - name: Build iOS simulator target
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: cd ios && xcodegen generate
+      - name: Build iOS simulator app and broadcast extension
         run: |
-          if [ ! -f ios/EcoluxLink.xcodeproj/project.pbxproj ]; then
-            echo "Xcode project has not been added yet."
-            exit 1
-          fi
-          xcodebuild -project ios/EcoluxLink.xcodeproj -scheme EcoluxLink -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+          xcodebuild \
+            -project ios/EcoluxLink.xcodeproj \
+            -scheme EcoluxLink \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Upload simulator build products
+        uses: actions/upload-artifact@v4
+        with:
+          name: ecoluxlink-ios-simulator
+          path: build/ios/Build/Products/Debug-iphonesimulator/
+          if-no-files-found: error
