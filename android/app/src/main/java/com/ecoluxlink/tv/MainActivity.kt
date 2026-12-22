@@ -1,24 +1,28 @@
 package com.ecoluxlink.tv
 
 import android.app.Activity
+import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.net.NetworkInterface
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 
 /**
- * Lightweight receiver landing screen.
- *
- * The receiver currently exposes its LAN address and a clear connection state.
- * WebRTC negotiation/video rendering is the next implementation milestone;
- * this screen deliberately does not claim a phone is connected until media
- * transport is implemented.
+ * Lightweight LAN discovery endpoint and receiver landing screen.
+ * Video negotiation/rendering is not implemented in this baseline yet.
  */
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var address: TextView
+    private var server: ServerSocket? = null
+    private var nsdManager: NsdManager? = null
+    private var registrationListener: NsdManager.RegistrationListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,7 +58,7 @@ class MainActivity : Activity() {
             setPadding(0, 36, 0, 12)
         }
         address = TextView(this).apply {
-            text = "Connect both devices to the same Wi-Fi"
+            text = "Starting local discovery…"
             textSize = 15f
             setTextColor(0xFFB7C2D8.toInt())
             gravity = Gravity.CENTER
@@ -66,6 +70,49 @@ class MainActivity : Activity() {
         root.addView(address)
         setContentView(root)
         address.text = "TV network: ${localIpv4Address() ?: "not available"}"
+        startDiscoveryService()
+    }
+
+    private fun startDiscoveryService() {
+        thread(name = "EcoluxLink-listener") {
+            try {
+                val socket = ServerSocket(0)
+                server = socket
+                runOnUiThread { registerBonjour(socket.localPort) }
+                while (!socket.isClosed) {
+                    val client = socket.accept()
+                    client.getOutputStream().use { output ->
+                        output.write("ECOLUXLINK/1\n".toByteArray())
+                        output.flush()
+                    }
+                    client.close()
+                }
+            } catch (_: Exception) {
+                runOnUiThread { status.text = "Receiver service unavailable" }
+            }
+        }
+    }
+
+    private fun registerBonjour(port: Int) {
+        val manager = getSystemService(Context.NSD_SERVICE) as NsdManager
+        nsdManager = manager
+        val service = NsdServiceInfo().apply {
+            serviceName = "EcoluxLink TV"
+            serviceType = "_ecoluxlink._tcp."
+            setPort(port)
+        }
+        val listener = object : NsdManager.RegistrationListener {
+            override fun onServiceRegistered(info: NsdServiceInfo) {
+                runOnUiThread { status.text = "Visible to nearby devices" }
+            }
+            override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) {
+                runOnUiThread { status.text = "Network discovery unavailable ($errorCode)" }
+            }
+            override fun onServiceUnregistered(info: NsdServiceInfo) {}
+            override fun onUnregistrationFailed(info: NsdServiceInfo, errorCode: Int) {}
+        }
+        registrationListener = listener
+        manager.registerService(service, NsdManager.PROTOCOL_DNS_SD, listener)
     }
 
     private fun localIpv4Address(): String? {
@@ -77,5 +124,13 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             null
         }
+    }
+
+    override fun onDestroy() {
+        registrationListener?.let { listener ->
+            try { nsdManager?.unregisterService(listener) } catch (_: Exception) {}
+        }
+        try { server?.close() } catch (_: Exception) {}
+        super.onDestroy()
     }
 }
