@@ -2,62 +2,67 @@
 
 EcoluxLink is a local-network screen-mirroring project with two components:
 
-- **EcoluxLink iOS** — discovers a receiver on the same Wi-Fi network and starts an iOS ReplayKit broadcast.
-- **EcoluxLink TV** — a lightweight Android receiver for Android 9 and newer.
+- **EcoluxLink iOS** — iPhone app and ReplayKit Broadcast Upload Extension.
+- **EcoluxLink TV** — lightweight Android receiver for Android 9 and newer.
 
-## Current status
+## Current implementation status
 
-This repository is the first implementation baseline. The Android receiver project and iOS project definitions are being assembled. Treat generated builds as development builds until tested on the actual Evolux TV and iPhone 11.
+This is the first committed development baseline, **not yet a working screen-mirroring release**.
+
+Implemented:
+- Android TV receiver landing screen.
+- Android local TCP listener and Bonjour/mDNS service advertisement.
+- iOS SwiftUI landing screen and Bonjour receiver browser.
+- ReplayKit Broadcast Upload Extension target and sample-buffer lifecycle entry point.
+- Separate GitHub Actions workflows for Android APK and iOS Simulator builds.
+
+Not implemented yet:
+- WebRTC offer/answer signaling and ICE exchange.
+- H.264 video encoding/decoding and actual frame transport.
+- Receiver selection and connection action in the iPhone UI.
+- End-to-end device testing on the Evolux TV and iPhone 11.
 
 ## Target hardware and initial profile
 
 - TV baseline: Android 9, 1 GB RAM.
 - Initial video target: 1280×720 at 30 fps.
-- Transport: WebRTC over the local Wi-Fi network.
+- Intended transport: WebRTC over the local Wi-Fi network.
 - No cloud relay is required for devices on the same LAN.
-- DRM-protected video may appear black because iOS and the source app control protected screen capture.
+- DRM-protected video may appear black because iOS and source apps control protected screen capture.
 
 ## Repository layout
 
 - `android/` — Android TV receiver APK.
 - `ios/` — iPhone app and ReplayKit Broadcast Upload Extension.
-- `.github/workflows/` — cloud build workflows.
+- `.github/workflows/` — separate cloud build workflows.
 
 ## Build the Android receiver
 
-The project uses Gradle. Open `android/` in Android Studio or run:
+The Android workflow builds a debug APK on GitHub Actions. Download the `ecoluxlink-tv-debug` artifact from the workflow run. It can also be built locally with Gradle 8.9 and JDK 17:
 
 ```bash
-cd android
-./gradlew assembleDebug
+gradle -p android :app:assembleDebug
 ```
 
 The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Build the iOS app
 
-The iOS project is generated with XcodeGen and uses the WebRTC binary Swift package. On a macOS runner:
+The iOS workflow generates an Xcode project using XcodeGen and builds the iOS Simulator products on a macOS runner. The simulator build is not an installable iPhone IPA.
 
-```bash
-cd ios
-xcodegen generate
-xcodebuild -project EcoluxLink.xcodeproj -scheme EcoluxLink -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO
-```
-
-An unsigned iOS build is not installable on an iPhone. Installation requires signing with an Apple development/distribution identity and a matching provisioning profile. The GitHub workflow can build unsigned artifacts; signing can be configured separately.
+A device-installable IPA requires code signing and provisioning with an Apple development/distribution identity and a matching provisioning profile. GitHub Actions can perform that signing after the appropriate credentials are configured as repository secrets. Never commit certificates, private keys, or provisioning profiles.
 
 ## Network and privacy
 
-EcoluxLink is designed for local-network use. The receiver listens only on the TV's LAN interface and advertises itself using Bonjour/mDNS. Do not expose its receiver port to the public internet. Use a trusted Wi-Fi network.
+EcoluxLink is designed for local-network use. The TV advertises its receiver service using Bonjour/mDNS and opens a local TCP discovery endpoint. Do not expose the receiver port to the public internet. Use a trusted Wi-Fi network.
 
-## Testing checklist
+## Next engineering milestones
 
-1. Install the receiver APK on the TV.
-2. Put the iPhone and TV on the same Wi-Fi network.
-3. Open EcoluxLink on iPhone and select the TV when it appears.
-4. Start the system broadcast and choose EcoluxLink Broadcast.
-5. Confirm video, orientation changes, stopping, and reconnection.
-6. Test 720p/30fps before attempting higher resolutions.
+1. Add WebRTC signaling over the advertised local receiver service.
+2. Connect the ReplayKit sample buffers to a WebRTC video source.
+3. Render incoming video in the Android receiver using hardware decoding where available.
+4. Add connection, disconnect, reconnect, and adaptive bitrate handling.
+5. Test 720p/30fps on the actual TV before attempting higher resolutions.
 
 ## License
 
