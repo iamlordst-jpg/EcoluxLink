@@ -1,0 +1,53 @@
+name: EcoluxLink
+options:
+  bundleIdPrefix: com.ecoluxlink
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  EcoluxLink:
+    type: application
+    platform: iOS
+    sources:
+      - path: EcoluxLink
+    info:
+      path: EcoluxLink/Info.plist
+      properties:
+        CFBundleDisplayName: EcoluxLink
+        NSLocalNetworkUsageDescription: EcoluxLink discovers your TV receiver on your local network.
+        NSBonjourServices:
+          - _ecoluxlink._tcp
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    dependencies:
+      - target: EcoluxLinkBroadcast
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ecoluxlink.ios
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        GENERATE_INFOPLIST_FILE: YES
+  EcoluxLinkBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: EcoluxLinkBroadcast
+    info:
+      path: EcoluxLinkBroadcast/Info.plist
+      properties:
+        CFBundleDisplayName: EcoluxLink Broadcast
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ecoluxlink.ios.broadcast
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: YES
