@@ -30,8 +30,7 @@ android {
     }
 }
 
+// The receiver discovery shell intentionally uses Android platform APIs only.
+// Add the WebRTC SDK in the media-transport milestone, when it is actually used.
 dependencies {
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("org.java-websocket:Java-WebSocket:1.5.7")
-    implementation("io.github.webrtc-sdk:android:125.6422.07")
 }
