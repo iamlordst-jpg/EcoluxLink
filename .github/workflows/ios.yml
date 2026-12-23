@@ -1,4 +1,4 @@
-name: iOS app build
+name: iOS device IPA build
 
 on:
   push:
@@ -20,23 +20,41 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Install XcodeGen
         run: brew install xcodegen
+
       - name: Generate Xcode project
-        run: cd ios && xcodegen generate
-      - name: Build iOS simulator app and broadcast extension
+        run: |
+          cd ios
+          xcodegen generate
+
+      - name: Build for physical iOS devices (unsigned)
         run: |
           xcodebuild \
             -project ios/EcoluxLink.xcodeproj \
             -scheme EcoluxLink \
-            -sdk iphonesimulator \
-            -configuration Debug \
+            -sdk iphoneos \
+            -configuration Release \
             -derivedDataPath build/ios \
             CODE_SIGNING_ALLOWED=NO \
             build
-      - name: Upload simulator build products
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="build/ios/Build/Products/Release-iphoneos/EcoluxLink.app"
+          test -d "$APP_PATH"
+          test -d "$APP_PATH/PlugIns/EcoluxLinkBroadcast.appex"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          cd build/ipa
+          /usr/bin/zip -qry EcoluxLink-unsigned.ipa Payload
+          test -s EcoluxLink-unsigned.ipa
+
+      - name: Upload device IPA
         uses: actions/upload-artifact@v4
         with:
-          name: ecoluxlink-ios-simulator
-          path: build/ios/Build/Products/Debug-iphonesimulator/
+          name: ecoluxlink-ios-unsigned-ipa
+          path: build/ipa/EcoluxLink-unsigned.ipa
           if-no-files-found: error
+          retention-days: 14
